@@ -5,7 +5,18 @@
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/Gemini%20API-Free%20Tier-4285F4?logo=googlegemini&logoColor=white)
 
-A lightweight, full-stack conversational AI chatbot built with **FastAPI**, **SQLite (SQLAlchemy)**, **Google Gemini (Free Tier)** (with optional **Hugging Face Inference** support), and a dependency-free **HTML/CSS/JavaScript** frontend.
+A full-stack conversational AI chatbot built with **FastAPI**, **SQLite (SQLAlchemy)**, **Google Gemini (Free Tier)** (with optional **Hugging Face Inference** support), and a modern, dependency-free **HTML/CSS/JavaScript** chat interface.
+
+---
+
+## Project Overview
+
+This project exposes an AI assistant through structured REST APIs and pairs it with a browser-based chat interface:
+
+1. **Frontend (`frontend/index.html`)** generates and stores a unique `session_id` in `localStorage`, checks backend health via `GET /health`, loads previous messages via `GET /history/{session_id}`, and sends new prompts to `POST /chat`.
+2. **Backend (`backend/main.py`)** validates incoming requests with Pydantic, fetches the last 20 turns for that `session_id` from SQLite (`backend/database.py`), and passes the conversation context to the LLM layer.
+3. **LLM Service (`backend/llm_service.py`)** calls Google Gemini's `generateContent` REST API (or Hugging Face `InferenceClient` if configured), handles retries/fallbacks and upstream errors cleanly, and returns structured JSON responses.
+4. **Persistence (`backend/database.py`)** stores every user and assistant turn in `backend/chatbot.db` so conversations survive page reloads and server restarts.
 
 ---
 
@@ -17,11 +28,12 @@ A lightweight, full-stack conversational AI chatbot built with **FastAPI**, **SQ
 
 ## Features
 
-- **Session-Based Conversation Memory** — Persists chat history per browser session in SQLite and feeds the most recent 20 turns back to the model for contextual replies.
-- **Google Gemini Free Tier Support** — Configured out of the box for `gemini-3.5-flash-lite` with minimized thinking latency (`thinkingLevel: "low"`) and automatic fallback across Flash-Lite/Flash models on transient `503` demand spikes.
-- **Optional Hugging Face Support** — Switch between `gemini` and `huggingface` via a single environment variable (`LLM_PROVIDER`).
-- **Modern Web Chat UI** — Responsive chat-bubble interface with live `/health` connection status, animated typing-dot loading indicator, persistent session history (`localStorage` + SQLite), XSS-safe `textContent` rendering, and a configurable **API URL** setting in the header (or via `?api=...`).
-- **Built-in API Docs & Logging** — Interactive Swagger UI at `/docs` and UTF-8 rotating logs in `backend/chatbot.log`.
+- **REST APIs with Structured JSON** — `POST /chat`, `GET /health`, `GET /history/{session_id}`, and `DELETE /history/{session_id}` backed by explicit Pydantic request/response schemas and OpenAPI docs at `/docs`.
+- **Session-Based Conversation Memory** — Persists chat turns per `session_id` in SQLite and sends the most recent 20 messages as context on each turn.
+- **Google Gemini Free Tier + Automatic Fallback** — Configured for `gemini-3.5-flash-lite` with minimized thinking latency (`thinkingLevel: "low"`) and automatic fallback across `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, and `gemini-3.6-flash` during temporary `503` demand spikes.
+- **Optional Hugging Face Support** — Switch between `gemini` and `huggingface` via `LLM_PROVIDER` in `backend/.env`.
+- **Modern Chat Web UI** — Responsive chat-bubble layout, animated typing-dot loading indicator, live `/health` status pill, **New Chat** session reset, XSS-safe `textContent` rendering, and a runtime-configurable **API URL** setting.
+- **UTF-8 Logging** — Rotating file logs (`backend/chatbot.log`) and console output.
 
 ---
 
@@ -29,7 +41,7 @@ A lightweight, full-stack conversational AI chatbot built with **FastAPI**, **SQ
 
 | Layer | Technology |
 | --- | --- |
-| **Backend** | Python, FastAPI, Uvicorn, Pydantic |
+| **Backend** | Python 3.10+, FastAPI, Uvicorn, Pydantic |
 | **Database** | SQLite, SQLAlchemy |
 | **LLM** | Google Gemini REST API (`generateContent`), Hugging Face `InferenceClient` (optional) |
 | **Frontend** | HTML5, CSS3, Vanilla JavaScript |
@@ -42,12 +54,12 @@ A lightweight, full-stack conversational AI chatbot built with **FastAPI**, **SQ
 L1-02/
 ├── backend/
 │   ├── .env               # Local API keys & config (git-ignored, create locally)
-│   ├── database.py        # SQLAlchemy engine, session dependency, and ChatHistory model
-│   ├── llm_service.py     # Gemini & Hugging Face integration with fallback & error mapping
-│   ├── main.py            # FastAPI app, routes, CORS, validation, and logging
+│   ├── database.py        # SQLAlchemy engine, get_db dependency, and ChatHistory model
+│   ├── llm_service.py     # Gemini & Hugging Face client with fallback & error mapping
+│   ├── main.py            # FastAPI app, REST endpoints, CORS, validation, and logging
 │   └── requirements.txt   # Python dependencies
 ├── frontend/
-│   └── index.html         # Single-page chat UI
+│   └── index.html         # Modern single-page chat UI
 ├── Output  Image/
 │   └── Screenshot 2026-12-04 160826.png
 ├── .gitignore
@@ -56,7 +68,16 @@ L1-02/
 
 ---
 
-## Quick Start
+## Prerequisites
+
+- **Python 3.10 or higher** ([download](https://www.python.org/downloads/))
+- **A free Google Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey) *(or a Hugging Face token if using Hugging Face)*
+
+---
+
+## How to Run This Project
+
+Run the following steps from the project root folder (`L1-02`):
 
 ### 1. Clone the repository
 
@@ -73,22 +94,27 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
+**Windows (Command Prompt):**
+```cmd
+python -m venv .venv
+.venv\Scripts\activate.bat
+```
+
 **macOS / Linux:**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install backend dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -r backend/requirements.txt
 ```
 
-### 4. Configure `backend/.env` (Free Gemini API Key)
+### 4. Configure `backend/.env`
 
-1. Generate a free API key from [Google AI Studio](https://aistudio.google.com/apikey).
-2. Create `backend/.env` with the following configuration:
+Create a file named `.env` inside the `backend/` folder (`backend/.env`) and add your free Gemini API key:
 
 ```env
 LLM_PROVIDER=gemini
@@ -97,9 +123,11 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 DATABASE_URL=sqlite:///./chatbot.db
 ```
 
-### 5. Run the application
+*(Optional: To use Hugging Face instead of Gemini, set `LLM_PROVIDER=huggingface`, `HUGGINGFACE_API_KEY=hf_...`, and a supported `MODEL_NAME`.)*
 
-From the project root (`L1-02`) with `.venv` active:
+### 5. Start the backend server
+
+With `.venv` active, run from the project root (`L1-02`):
 
 ```bash
 python -m uvicorn main:app --app-dir backend --reload
@@ -107,16 +135,17 @@ python -m uvicorn main:app --app-dir backend --reload
 
 *(Or from inside `backend/`: `python -m uvicorn main:app --reload`)*
 
-Open in your browser:
-- **Chat UI:** [http://localhost:8000](http://localhost:8000)
-- **Swagger API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+### 6. Open the Web UI and API Docs
+
+- **Web Chat UI:** [http://localhost:8000](http://localhost:8000)
+- **Interactive Swagger Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
 
-### Optional: Configure the Frontend API URL
+### 7. Optional: Run the UI separately / Configure API URL
 
-You can also open `frontend/index.html` directly or host it separately on another port/origin:
-- Click **API URL** in the top-right header of the UI to enter and save a custom backend URL (persisted in `localStorage`), or
-- Pass it as a query parameter, e.g. `frontend/index.html?api=http://localhost:8001`.
+You can also open `frontend/index.html` directly in a browser or serve it on another port:
+- Click **API URL** in the top-right header of the chat UI, enter your backend URL (e.g. `http://localhost:8000`), and click **Save** (saved in `localStorage`).
+- Or pass it via query string: `frontend/index.html?api=http://localhost:8001`.
 
 ---
 
@@ -126,21 +155,27 @@ You can also open `frontend/index.html` directly or host it separately on anothe
 | --- | --- | --- |
 | `GET` | `/` | Serves `frontend/index.html` |
 | `GET` | `/health` | Returns `{"status": "healthy"}` |
-| `POST` | `/chat` | Sends a user message, saves the exchange, and returns the AI response |
-| `GET` | `/history/{session_id}` | Returns chronological chat history for a session |
-| `DELETE` | `/history/{session_id}` | Clears stored chat history for a session |
+| `POST` | `/chat` | Accepts `session_id` + `message`, persists both turns, and returns structured JSON |
+| `GET` | `/history/{session_id}` | Returns chronological saved messages for a session |
+| `DELETE` | `/history/{session_id}` | Deletes saved messages for a session |
 
 ### Example `POST /chat`
 
-**Request:**
-```json
-{
-  "session_id": "demo-session",
-  "message": "Hello!"
-}
+**cURL (macOS / Linux / Git Bash):**
+```bash
+curl -X POST "http://localhost:8000/chat" \
+  -H "Content-Type: application/json" \
+  -d '{"session_id": "demo-session", "message": "Hello!"}'
 ```
 
-**Response:**
+**PowerShell (Windows):**
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/chat" `
+  -ContentType "application/json" `
+  -Body '{"session_id": "demo-session", "message": "Hello!"}'
+```
+
+**Response (`200 OK`):**
 ```json
 {
   "success": true,
@@ -149,6 +184,18 @@ You can also open `frontend/index.html` directly or host it separately on anothe
   "latency": 1.12
 }
 ```
+
+### HTTP Status Codes
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Request succeeded |
+| `400` | Invalid `session_id`, unsupported model, or safety-blocked prompt |
+| `422` | Empty/whitespace-only or invalid request body |
+| `429` | Upstream LLM rate limit reached |
+| `502` | Invalid API key or upstream provider connection error |
+| `503` | Missing API key configuration or all upstream models temporarily busy |
+| `504` | Upstream LLM request timed out |
 
 ---
 
@@ -162,13 +209,14 @@ You can also open `frontend/index.html` directly or host it separately on anothe
 | `HUGGINGFACE_API_KEY` | Yes (for HF) | — | Hugging Face access token |
 | `MODEL_NAME` | No | `Qwen/Qwen2.5-7B-Instruct` | Hugging Face model ID |
 | `HF_PROVIDER` | No | `auto` | Hugging Face Inference provider (`auto`, `together`, etc.) |
-| `DATABASE_URL` | No | `sqlite:///./chatbot.db` | SQLAlchemy connection string |
-| `ALLOWED_ORIGINS` | No | `*` | Comma-separated CORS origins |
+| `DATABASE_URL` | No | `sqlite:///./chatbot.db` | SQLAlchemy connection string (relative `./` resolves to `backend/`) |
+| `ALLOWED_ORIGINS` | No | `*` | Comma-separated CORS allowed origins |
 
 ---
 
 ## Troubleshooting
 
-- **`Fatal error in launcher ... Scripts\uvicorn.exe`**: Run `python -m uvicorn ...` instead of bare `uvicorn` so Windows uses your active `.venv` Python.
-- **`GEMINI_API_KEY is not configured`**: Ensure `backend/.env` exists and contains your valid Google AI Studio key, then restart the server.
-- **Temporary `503` high demand errors**: The backend automatically falls back across `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, and `gemini-3.6-flash`. If all are briefly busy, wait a few seconds and retry.
+- **`Fatal error in launcher ... Scripts\uvicorn.exe`**: Run `python -m uvicorn ...` instead of bare `uvicorn` so Windows uses the active `.venv` Python.
+- **`GEMINI_API_KEY is not configured`**: Make sure `backend/.env` exists and contains your real Google AI Studio key, then restart the server.
+- **`Offline` status badge in the UI**: Verify the backend is running on port `8000` (or click **API URL** in the header to point the UI to the running backend address).
+- **Temporary `503` high demand errors**: The backend automatically retries across `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, and `gemini-3.6-flash`. If all are briefly busy, wait a few seconds and try again.
