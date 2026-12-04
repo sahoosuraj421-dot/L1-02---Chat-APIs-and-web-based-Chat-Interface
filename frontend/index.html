@@ -5,144 +5,418 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="data:,">
-    <title>AI Chatbot</title>
+    <title>AI Assistant</title>
     <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --surface-alt: #f8fafc;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bot-bg: #f1f5f9;
+            --error-bg: #fef2f2;
+            --error-border: #fecaca;
+            --error-text: #b91c1c;
+            --ok: #16a34a;
+            --warn: #dc2626;
+        }
+
         * {
             box-sizing: border-box;
         }
 
         body {
-            font-family: Arial, sans-serif;
-            background: #f4f4f4;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
             margin: 0;
             padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
 
-        .container {
-            max-width: 800px;
+        .app {
             width: 100%;
-            margin: 0 auto;
+            max-width: 860px;
+            height: min(88vh, 760px);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
         }
 
         .header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 12px;
+            gap: 12px;
+            background: var(--surface);
         }
 
-        .header h2 {
+        .title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .title-group h1 {
             margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .status-pill.online .status-dot {
+            background: var(--ok);
+        }
+
+        .status-pill.offline .status-dot {
+            background: var(--warn);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button {
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 8px 14px;
+            transition: background 0.15s ease, opacity 0.15s ease;
+        }
+
+        .btn-secondary {
+            background: var(--surface-alt);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #ffffff;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .api-panel {
+            padding: 12px 20px;
+            background: var(--surface-alt);
+            border-bottom: 1px solid var(--border);
+            display: none;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .api-panel.open {
+            display: flex;
+        }
+
+        .api-panel label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+        .api-panel input {
+            flex: 1;
+            min-width: 220px;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            font-size: 13px;
+            font-family: inherit;
         }
 
         #chat {
-            height: 560px;
+            flex: 1;
             overflow-y: auto;
-            background: white;
             padding: 20px;
-            border-radius: 10px;
-            border: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            background: var(--surface);
         }
 
-        .message {
-            margin: 10px 0;
-            line-height: 1.45;
+        .empty-state {
+            margin: auto;
+            text-align: center;
+            color: var(--muted);
+            max-width: 360px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .msg-row {
+            display: flex;
+            flex-direction: column;
+            max-width: 78%;
+        }
+
+        .msg-row.user {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+
+        .msg-row.bot,
+        .msg-row.error {
+            align-self: flex-start;
+            align-items: flex-start;
+        }
+
+        .msg-role {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--muted);
+            margin: 0 4px 4px;
+        }
+
+        .bubble {
+            padding: 11px 15px;
+            border-radius: 14px;
+            line-height: 1.5;
+            font-size: 14px;
             white-space: pre-wrap;
             word-wrap: break-word;
         }
 
-        .user {
-            color: #1a4fd6;
+        .msg-row.user .bubble {
+            background: var(--primary);
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
         }
 
-        .bot {
-            color: #1b6e35;
+        .msg-row.bot .bubble {
+            background: var(--bot-bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 4px;
         }
 
-        .error {
-            color: #b42318;
+        .msg-row.error .bubble {
+            background: var(--error-bg);
+            color: var(--error-text);
+            border: 1px solid var(--error-border);
+            border-bottom-left-radius: 4px;
         }
 
-        .loading {
-            color: #666;
-            font-style: italic;
-            margin: 10px 0;
+        .typing-dots {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 2px;
         }
 
-        .controls {
-            margin-top: 12px;
+        .typing-dots span {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--muted);
+            animation: bounce 1.2s infinite ease-in-out;
+        }
+
+        .typing-dots span:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .typing-dots span:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        @keyframes bounce {
+            0%, 80%, 100% {
+                transform: translateY(0);
+                opacity: 0.45;
+            }
+            40% {
+                transform: translateY(-5px);
+                opacity: 1;
+            }
+        }
+
+        .composer {
+            padding: 14px 20px;
+            border-top: 1px solid var(--border);
+            background: var(--surface-alt);
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
         }
 
         textarea {
-            width: 100%;
-            height: 80px;
-            padding: 10px;
-            border-radius: 6px;
-            border: 1px solid #ccc;
+            flex: 1;
+            min-height: 46px;
+            max-height: 140px;
+            padding: 11px 13px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
             font-family: inherit;
             font-size: 14px;
             resize: vertical;
+            background: var(--surface);
+            color: var(--text);
+            outline: none;
         }
 
-        .actions {
-            display: flex;
-            gap: 10px;
-            margin-top: 10px;
-        }
-
-        button {
-            padding: 10px 16px;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
+        textarea:focus {
+            border-color: var(--primary);
         }
 
         #sendBtn {
-            background: #1a4fd6;
-            color: white;
+            height: 46px;
+            padding: 0 20px;
+            font-size: 14px;
         }
 
-        #sendBtn:disabled {
-            background: #9bb3ee;
-            cursor: not-allowed;
-        }
-
-        #newChatBtn {
-            background: #e2e8f0;
-            color: #1e293b;
+        @media (max-width: 640px) {
+            body {
+                padding: 0;
+            }
+            .app {
+                height: 100vh;
+                border-radius: 0;
+                border: none;
+            }
+            .msg-row {
+                max-width: 90%;
+            }
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <div class="header">
-            <h2>AI Assistant</h2>
-            <button id="newChatBtn" type="button">New Chat</button>
+    <div class="app">
+        <header class="header">
+            <div class="title-group">
+                <h1>AI Assistant</h1>
+                <span id="statusPill" class="status-pill" title="Backend health status">
+                    <span class="status-dot"></span>
+                    <span id="statusText">Checking...</span>
+                </span>
+            </div>
+            <div class="header-actions">
+                <button id="apiSettingsBtn" class="btn-secondary" type="button">API URL</button>
+                <button id="newChatBtn" class="btn-secondary" type="button">New Chat</button>
+            </div>
+        </header>
+
+        <div id="apiPanel" class="api-panel">
+            <label for="apiUrlInput">Backend API URL:</label>
+            <input id="apiUrlInput" type="url" placeholder="http://localhost:8000">
+            <button id="saveApiBtn" class="btn-primary" type="button">Save</button>
+            <button id="resetApiBtn" class="btn-secondary" type="button">Reset</button>
         </div>
 
-        <div id="chat"></div>
+        <main id="chat"></main>
 
-        <div class="controls">
-            <textarea id="message" placeholder="Type a message... (Enter to send, Shift+Enter for new line)"></textarea>
-            <div class="actions">
-                <button id="sendBtn" type="button">Send</button>
-            </div>
+        <div class="composer">
+            <textarea id="message" rows="1" placeholder="Type a message... (Enter to send, Shift+Enter for new line)"></textarea>
+            <button id="sendBtn" class="btn-primary" type="button">Send</button>
         </div>
     </div>
 
     <script>
         const DEV_SERVER_PORTS = new Set(["3000", "4173", "5173", "5500", "8080"]);
-        const API_BASE =
-            window.location.protocol.startsWith("http") && !DEV_SERVER_PORTS.has(window.location.port)
+        const API_STORAGE_KEY = "chatbot_api_base";
+
+        function getDefaultApiBase() {
+            return window.location.protocol.startsWith("http") && !DEV_SERVER_PORTS.has(window.location.port)
                 ? ""
                 : "http://localhost:8000";
+        }
+
+        function normalizeApiBase(raw) {
+            const trimmed = (raw || "").trim().replace(/\/+$/, "");
+            if (!trimmed) return "";
+            const parsed = new URL(trimmed);
+            if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+                throw new Error("API URL must use http:// or https://");
+            }
+            return parsed.origin + parsed.pathname.replace(/\/+$/, "");
+        }
+
+        function resolveInitialApiBase() {
+            const param = new URLSearchParams(window.location.search).get("api");
+            if (param !== null) {
+                try {
+                    const normalized = normalizeApiBase(param);
+                    localStorage.setItem(API_STORAGE_KEY, normalized);
+                    return normalized;
+                } catch (_err) {
+                    // Fall back if query parameter is malformed
+                }
+            }
+            const stored = localStorage.getItem(API_STORAGE_KEY);
+            if (stored !== null) {
+                try {
+                    return normalizeApiBase(stored);
+                } catch (_err) {
+                    localStorage.removeItem(API_STORAGE_KEY);
+                }
+            }
+            return getDefaultApiBase();
+        }
+
+        let apiBase = resolveInitialApiBase();
 
         const chatEl = document.getElementById("chat");
         const messageInput = document.getElementById("message");
         const sendBtn = document.getElementById("sendBtn");
         const newChatBtn = document.getElementById("newChatBtn");
+        const apiSettingsBtn = document.getElementById("apiSettingsBtn");
+        const apiPanel = document.getElementById("apiPanel");
+        const apiUrlInput = document.getElementById("apiUrlInput");
+        const saveApiBtn = document.getElementById("saveApiBtn");
+        const resetApiBtn = document.getElementById("resetApiBtn");
+        const statusPill = document.getElementById("statusPill");
+        const statusText = document.getElementById("statusText");
 
         let isSending = false;
 
@@ -164,35 +438,96 @@
 
         let sessionId = getSessionId();
 
+        function showEmptyStateIfNeeded() {
+            if (chatEl.children.length === 0) {
+                const empty = document.createElement("div");
+                empty.className = "empty-state";
+                empty.textContent = "Start a conversation below. Your session history is saved automatically.";
+                chatEl.appendChild(empty);
+            }
+        }
+
+        function clearEmptyState() {
+            const empty = chatEl.querySelector(".empty-state");
+            if (empty) empty.remove();
+        }
+
         function appendMessage(role, text) {
-            const wrapper = document.createElement("div");
-            wrapper.className = "message " + (role === "user" ? "user" : role === "error" ? "error" : "bot");
+            clearEmptyState();
+            const row = document.createElement("div");
+            row.className = "msg-row " + (role === "user" ? "user" : role === "error" ? "error" : "bot");
 
-            const label = document.createElement("strong");
-            label.textContent = role === "user" ? "You: " : role === "error" ? "Error: " : "Bot: ";
+            const label = document.createElement("div");
+            label.className = "msg-role";
+            label.textContent = role === "user" ? "You" : role === "error" ? "Error" : "Assistant";
 
-            const body = document.createElement("span");
-            body.textContent = text;
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+            bubble.textContent = text;
 
-            wrapper.appendChild(label);
-            wrapper.appendChild(body);
-
-            chatEl.appendChild(wrapper);
+            row.appendChild(label);
+            row.appendChild(bubble);
+            chatEl.appendChild(row);
             chatEl.scrollTop = chatEl.scrollHeight;
-            return wrapper;
+            return row;
+        }
+
+        function appendLoadingIndicator() {
+            clearEmptyState();
+            const row = document.createElement("div");
+            row.className = "msg-row bot";
+
+            const label = document.createElement("div");
+            label.className = "msg-role";
+            label.textContent = "Assistant";
+
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+            bubble.setAttribute("aria-label", "Assistant is thinking");
+
+            const dots = document.createElement("div");
+            dots.className = "typing-dots";
+            for (let i = 0; i < 3; i += 1) {
+                dots.appendChild(document.createElement("span"));
+            }
+
+            bubble.appendChild(dots);
+            row.appendChild(label);
+            row.appendChild(bubble);
+            chatEl.appendChild(row);
+            chatEl.scrollTop = chatEl.scrollHeight;
+            return row;
+        }
+
+        async function checkHealth() {
+            statusPill.classList.remove("online", "offline");
+            statusText.textContent = "Checking...";
+            try {
+                const response = await fetch(`${apiBase}/health`);
+                if (!response.ok) throw new Error("Unhealthy");
+                statusPill.classList.add("online");
+                statusText.textContent = "Connected";
+            } catch (_err) {
+                statusPill.classList.add("offline");
+                statusText.textContent = "Offline";
+            }
         }
 
         async function loadHistory() {
             try {
-                const response = await fetch(`${API_BASE}/history/${encodeURIComponent(sessionId)}`);
-                if (!response.ok) return;
+                const response = await fetch(`${apiBase}/history/${encodeURIComponent(sessionId)}`);
+                if (!response.ok) {
+                    showEmptyStateIfNeeded();
+                    return;
+                }
                 const data = await response.json();
                 chatEl.textContent = "";
                 for (const item of data.messages || []) {
                     appendMessage(item.role === "user" ? "user" : "bot", item.message);
                 }
+                showEmptyStateIfNeeded();
             } catch (_error) {
-                // Ignore initial history load failures if backend is not yet reachable
+                showEmptyStateIfNeeded();
             }
         }
 
@@ -207,15 +542,10 @@
             messageInput.value = "";
 
             appendMessage("user", msg);
-
-            const loadingEl = document.createElement("div");
-            loadingEl.className = "loading";
-            loadingEl.textContent = "Thinking...";
-            chatEl.appendChild(loadingEl);
-            chatEl.scrollTop = chatEl.scrollHeight;
+            const loadingEl = appendLoadingIndicator();
 
             try {
-                const response = await fetch(`${API_BASE}/chat`, {
+                const response = await fetch(`${apiBase}/chat`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"
@@ -243,7 +573,7 @@
                 appendMessage("bot", data.answer);
             } catch (_error) {
                 loadingEl.remove();
-                appendMessage("error", "Unable to reach the server. Please verify the backend is running.");
+                appendMessage("error", "Unable to reach the server. Check your backend or API URL setting.");
             } finally {
                 isSending = false;
                 sendBtn.disabled = false;
@@ -257,11 +587,43 @@
             sessionId = createSessionId();
             localStorage.setItem("session", sessionId);
             chatEl.textContent = "";
+            showEmptyStateIfNeeded();
             messageInput.focus();
-            fetch(`${API_BASE}/history/${encodeURIComponent(previousSessionId)}`, {
+            fetch(`${apiBase}/history/${encodeURIComponent(previousSessionId)}`, {
                 method: "DELETE"
             }).catch(() => {});
         }
+
+        apiUrlInput.value = apiBase || window.location.origin;
+
+        apiSettingsBtn.addEventListener("click", () => {
+            apiPanel.classList.toggle("open");
+            if (apiPanel.classList.contains("open")) {
+                apiUrlInput.value = apiBase || window.location.origin;
+                apiUrlInput.focus();
+            }
+        });
+
+        saveApiBtn.addEventListener("click", () => {
+            try {
+                apiBase = normalizeApiBase(apiUrlInput.value);
+                localStorage.setItem(API_STORAGE_KEY, apiBase);
+                apiPanel.classList.remove("open");
+                checkHealth();
+                loadHistory();
+            } catch (err) {
+                appendMessage("error", err.message || "Invalid API URL.");
+            }
+        });
+
+        resetApiBtn.addEventListener("click", () => {
+            localStorage.removeItem(API_STORAGE_KEY);
+            apiBase = getDefaultApiBase();
+            apiUrlInput.value = apiBase || window.location.origin;
+            apiPanel.classList.remove("open");
+            checkHealth();
+            loadHistory();
+        });
 
         sendBtn.addEventListener("click", sendMessage);
         newChatBtn.addEventListener("click", startNewChat);
@@ -273,6 +635,7 @@
             }
         });
 
+        checkHealth();
         loadHistory();
     </script>
 </body>

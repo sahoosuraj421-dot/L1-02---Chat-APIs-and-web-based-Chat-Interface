@@ -4,6 +4,7 @@ from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import time
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -64,6 +65,31 @@ class ChatRequest(BaseModel):
         return stripped
 
 
+class HealthResponse(BaseModel):
+    status: Literal["healthy"]
+
+
+class ChatResponse(BaseModel):
+    success: bool
+    session_id: str
+    answer: str
+    latency: float
+
+
+class HistoryMessage(BaseModel):
+    role: str
+    message: str
+
+
+class HistoryResponse(BaseModel):
+    session_id: str
+    messages: list[HistoryMessage]
+
+
+class ClearHistoryResponse(BaseModel):
+    success: bool
+
+
 @app.get("/", include_in_schema=False)
 def serve_frontend():
     if not FRONTEND_INDEX.is_file():
@@ -71,12 +97,12 @@ def serve_frontend():
     return FileResponse(FRONTEND_INDEX)
 
 
-@app.get("/health")
+@app.get("/health", response_model=HealthResponse)
 def health():
-    return {"status": "healthy"}
+    return HealthResponse(status="healthy")
 
 
-@app.get("/history/{session_id}")
+@app.get("/history/{session_id}", response_model=HistoryResponse)
 def get_history(session_id: str, db: Session = Depends(get_db)):
     clean_id = session_id.strip()
     if not clean_id or len(clean_id) > 128:
@@ -87,13 +113,13 @@ def get_history(session_id: str, db: Session = Depends(get_db)):
         .order_by(ChatHistory.id.asc())
         .all()
     )
-    return {
-        "session_id": clean_id,
-        "messages": [{"role": row.role, "message": row.message} for row in rows],
-    }
+    return HistoryResponse(
+        session_id=clean_id,
+        messages=[HistoryMessage(role=row.role, message=row.message) for row in rows],
+    )
 
 
-@app.delete("/history/{session_id}")
+@app.delete("/history/{session_id}", response_model=ClearHistoryResponse)
 def clear_history(session_id: str, db: Session = Depends(get_db)):
     clean_id = session_id.strip()
     if not clean_id or len(clean_id) > 128:
@@ -101,14 +127,14 @@ def clear_history(session_id: str, db: Session = Depends(get_db)):
     try:
         db.query(ChatHistory).filter(ChatHistory.session_id == clean_id).delete()
         db.commit()
-        return {"success": True}
+        return ClearHistoryResponse(success=True)
     except Exception:
         db.rollback()
         logger.exception("Failed to clear history for session_id=%s", clean_id)
         raise HTTPException(status_code=500, detail="Failed to clear chat history.")
 
 
-@app.post("/chat")
+@app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest, db: Session = Depends(get_db)):
     start = time.perf_counter()
     try:
@@ -131,7 +157,12 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
 
         latency = round(time.perf_counter() - start, 2)
         logger.info("session_id=%s | chars=%d | latency=%.2fs", req.session_id, len(req.message), latency)
-        return {"success": True, "answer": answer, "latency": latency}
+        return ChatResponse(
+            success=True,
+            session_id=req.session_id,
+            answer=answer,
+            latency=latency,
+        )
 
     except LLMConfigurationError as exc:
         db.rollback()

@@ -20,7 +20,7 @@ A lightweight, full-stack conversational AI chatbot built with **FastAPI**, **SQ
 - **Session-Based Conversation Memory** — Persists chat history per browser session in SQLite and feeds the most recent 20 turns back to the model for contextual replies.
 - **Google Gemini Free Tier Support** — Configured out of the box for `gemini-3.5-flash-lite` with minimized thinking latency (`thinkingLevel: "low"`) and automatic fallback across Flash-Lite/Flash models on transient `503` demand spikes.
 - **Optional Hugging Face Support** — Switch between `gemini` and `huggingface` via a single environment variable (`LLM_PROVIDER`).
-- **Secure Frontend** — Renders all user and bot messages with `textContent` (no `innerHTML` injection), handles HTTP errors gracefully, prevents duplicate submissions, and supports `Enter` to send / `Shift+Enter` for newlines.
+- **Modern Web Chat UI** — Responsive chat-bubble interface with live `/health` connection status, animated typing-dot loading indicator, persistent session history (`localStorage` + SQLite), XSS-safe `textContent` rendering, and a configurable **API URL** setting in the header (or via `?api=...`).
 - **Built-in API Docs & Logging** — Interactive Swagger UI at `/docs` and UTF-8 rotating logs in `backend/chatbot.log`.
 
 ---
@@ -112,6 +112,12 @@ Open in your browser:
 - **Swagger API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
 
+### Optional: Configure the Frontend API URL
+
+You can also open `frontend/index.html` directly or host it separately on another port/origin:
+- Click **API URL** in the top-right header of the UI to enter and save a custom backend URL (persisted in `localStorage`), or
+- Pass it as a query parameter, e.g. `frontend/index.html?api=http://localhost:8001`.
+
 ---
 
 ## API Reference
@@ -138,6 +144,7 @@ Open in your browser:
 ```json
 {
   "success": true,
+  "session_id": "demo-session",
   "answer": "Hi there! How can I help you today?",
   "latency": 1.12
 }
