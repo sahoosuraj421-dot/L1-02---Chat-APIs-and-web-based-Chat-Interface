@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>AI Chatbot</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .header h2 {
+            margin: 0;
+        }
+
+        #chat {
+            height: 560px;
+            overflow-y: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+        }
+
+        .message {
+            margin: 10px 0;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .user {
+            color: #1a4fd6;
+        }
+
+        .bot {
+            color: #1b6e35;
+        }
+
+        .error {
+            color: #b42318;
+        }
+
+        .loading {
+            color: #666;
+            font-style: italic;
+            margin: 10px 0;
+        }
+
+        .controls {
+            margin-top: 12px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 80px;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        #sendBtn {
+            background: #1a4fd6;
+            color: white;
+        }
+
+        #sendBtn:disabled {
+            background: #9bb3ee;
+            cursor: not-allowed;
+        }
+
+        #newChatBtn {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>AI Assistant</h2>
+            <button id="newChatBtn" type="button">New Chat</button>
+        </div>
+
+        <div id="chat"></div>
+
+        <div class="controls">
+            <textarea id="message" placeholder="Type a message... (Enter to send, Shift+Enter for new line)"></textarea>
+            <div class="actions">
+                <button id="sendBtn" type="button">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEV_SERVER_PORTS = new Set(["3000", "4173", "5173", "5500", "8080"]);
+        const API_BASE =
+            window.location.protocol.startsWith("http") && !DEV_SERVER_PORTS.has(window.location.port)
+                ? ""
+                : "http://localhost:8000";
+
+        const chatEl = document.getElementById("chat");
+        const messageInput = document.getElementById("message");
+        const sendBtn = document.getElementById("sendBtn");
+        const newChatBtn = document.getElementById("newChatBtn");
+
+        let isSending = false;
+
+        function createSessionId() {
+            if (window.crypto && typeof window.crypto.randomUUID === "function") {
+                return window.crypto.randomUUID();
+            }
+            return "sess-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+        }
+
+        function getSessionId() {
+            let id = localStorage.getItem("session");
+            if (!id) {
+                id = createSessionId();
+                localStorage.setItem("session", id);
+            }
+            return id;
+        }
+
+        let sessionId = getSessionId();
+
+        function appendMessage(role, text) {
+            const wrapper = document.createElement("div");
+            wrapper.className = "message " + (role === "user" ? "user" : role === "error" ? "error" : "bot");
+
+            const label = document.createElement("strong");
+            label.textContent = role === "user" ? "You: " : role === "error" ? "Error: " : "Bot: ";
+
+            const body = document.createElement("span");
+            body.textContent = text;
+
+            wrapper.appendChild(label);
+            wrapper.appendChild(body);
+
+            chatEl.appendChild(wrapper);
+            chatEl.scrollTop = chatEl.scrollHeight;
+            return wrapper;
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch(`${API_BASE}/history/${encodeURIComponent(sessionId)}`);
+                if (!response.ok) return;
+                const data = await response.json();
+                chatEl.textContent = "";
+                for (const item of data.messages || []) {
+                    appendMessage(item.role === "user" ? "user" : "bot", item.message);
+                }
+            } catch (_error) {
+                // Ignore initial history load failures if backend is not yet reachable
+            }
+        }
+
+        async function sendMessage() {
+            if (isSending) return;
+
+            const msg = messageInput.value.trim();
+            if (!msg) return;
+
+            isSending = true;
+            sendBtn.disabled = true;
+            messageInput.value = "";
+
+            appendMessage("user", msg);
+
+            const loadingEl = document.createElement("div");
+            loadingEl.className = "loading";
+            loadingEl.textContent = "Thinking...";
+            chatEl.appendChild(loadingEl);
+            chatEl.scrollTop = chatEl.scrollHeight;
+
+            try {
+                const response = await fetch(`${API_BASE}/chat`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        session_id: sessionId,
+                        message: msg
+                    })
+                });
+
+                const data = await response.json().catch(() => ({}));
+                loadingEl.remove();
+
+                if (!response.ok) {
+                    const errMsg = data.detail || `Request failed with status ${response.status}`;
+                    appendMessage("error", errMsg);
+                    return;
+                }
+
+                if (typeof data.answer !== "string") {
+                    appendMessage("error", "Received an invalid response from the server.");
+                    return;
+                }
+
+                appendMessage("bot", data.answer);
+            } catch (_error) {
+                loadingEl.remove();
+                appendMessage("error", "Unable to reach the server. Please verify the backend is running.");
+            } finally {
+                isSending = false;
+                sendBtn.disabled = false;
+                messageInput.focus();
+            }
+        }
+
+        function startNewChat() {
+            if (isSending) return;
+            const previousSessionId = sessionId;
+            sessionId = createSessionId();
+            localStorage.setItem("session", sessionId);
+            chatEl.textContent = "";
+            messageInput.focus();
+            fetch(`${API_BASE}/history/${encodeURIComponent(previousSessionId)}`, {
+                method: "DELETE"
+            }).catch(() => {});
+        }
+
+        sendBtn.addEventListener("click", sendMessage);
+        newChatBtn.addEventListener("click", startNewChat);
+
+        messageInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+
+        loadHistory();
+    </script>
+</body>
+
+</html>
