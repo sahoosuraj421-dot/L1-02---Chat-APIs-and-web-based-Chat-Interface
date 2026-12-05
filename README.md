@@ -22,7 +22,7 @@ This project exposes an AI assistant through structured REST APIs and pairs it w
 
 ## Preview
 
-![AI Chatbot UI](Output%20%20Image/Screenshot%202026-12-04%20160826.png)
+![AI Chatbot UI](Output%20%20Image/Output.png)
 
 ---
 
@@ -61,7 +61,7 @@ L1-02/
 ├── frontend/
 │   └── index.html         # Modern single-page chat UI
 ├── Output  Image/
-│   └── Screenshot 2026-12-04 160826.png
+│   └── Output.png
 ├── .gitignore
 └── README.md
 ```
