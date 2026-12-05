@@ -82,8 +82,8 @@ Run the following steps from the project root folder (`L1-02`):
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/sahoosuraj421-dot/L1-02.git
-cd L1-02
+git clone https://github.com/sahoosuraj421-dot/L1-02---Chat-APIs-and-web-based-Chat-Interface.git
+cd L1-02---Chat-APIs-and-web-based-Chat-Interface
 ```
 
 ### 2. Create and activate a virtual environment
